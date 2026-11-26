@@ -1,123 +1,168 @@
-import { Link } from "react-router-dom";
-import { useState } from "react";
-import { useLanguage } from "../context/LanguageContext";
-import "./Navbar.css";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import Icon from "./Icons";
+import { useAuth } from "../hooks/useAuth";
+import { useLanguage } from "../hooks/useLanguage";
+import { languages } from "../i18n";
 
-function Navbar() {
+function LanguageMenu() {
   const { language, setLanguage, t } = useLanguage();
-  const [showLanguages, setShowLanguages] = useState(false);
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
 
-  const languages = [
-    { code: "en", name: "English" },
-    { code: "bn", name: "বাংলা" },
-    { code: "hi", name: "हिन्दी" },
-    { code: "mr", name: "मराठी" },
-  ];
+  useEffect(() => {
+    if (!open) return undefined;
 
-  const handleLanguageChange = (code) => {
-    setLanguage(code);
-    setShowLanguages(false);
-  };
+    const close = (event) => {
+      if (event.type === "keydown" && event.key !== "Escape") return;
+      if (event.type === "mousedown" && ref.current?.contains(event.target)) return;
+      setOpen(false);
+    };
 
-  const currentLanguage =
-    languages.find((item) => item.code === language)?.name || "English";
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  const current = languages.find((item) => item.code === language);
 
   return (
-    <nav className="navbar">
-      <div className="navbar-container">
+    <div className="language-menu" ref={ref}>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={t("language")}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="globe" size={17} />
+        <span className="lang-label">{current?.name}</span>
+      </button>
 
-        {/* LOGO */}
-        <Link to="/" className="logo">
-          <div className="logo-icon">✚</div>
+      {open && (
+        <ul className="menu-popover" role="listbox" aria-label={t("language")}>
+          {languages.map((item) => (
+            <li key={item.code} role="option" aria-selected={item.code === language}>
+              <button
+                type="button"
+                className={item.code === language ? "active" : ""}
+                onClick={() => {
+                  setLanguage(item.code);
+                  setOpen(false);
+                }}
+              >
+                {item.name}
+                {item.code === language && <Icon name="check" size={16} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
-          <div className="logo-text">
-            <span>DoctorCare</span>
-            <small>Healthcare, Simplified</small>
-          </div>
+function AccountActions() {
+  const { t } = useLanguage();
+  const { user, isLoggedIn, logout } = useAuth();
+
+  if (isLoggedIn) {
+    return (
+      <>
+        <span className="nav-user" title={user.email}>
+          <Icon name="user" size={16} />
+          {user.name.split(" ")[0]}
+        </span>
+        <button type="button" className="btn btn-outline btn-sm" onClick={logout}>
+          <Icon name="logout" size={16} />
+          {t("logout")}
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Link to="/login" className="btn btn-ghost btn-sm">
+        {t("login")}
+      </Link>
+      <Link to="/register" className="btn btn-primary btn-sm">
+        {t("getStarted")}
+      </Link>
+    </>
+  );
+}
+
+function Navbar() {
+  const { t } = useLanguage();
+  const { pathname } = useLocation();
+
+  // The menu is "open" only for the page it was opened on, so navigating closes it.
+  const [openAt, setOpenAt] = useState(null);
+  const menuOpen = openAt === pathname;
+
+  const links = [
+    { to: "/", label: t("home"), end: true },
+    { to: "/doctors", label: t("doctors") },
+    { to: "/appointments", label: t("appointments") },
+    { to: "/about", label: t("about") },
+  ];
+
+  return (
+    <header className="navbar">
+      <div className="container navbar-inner">
+        <Link to="/" className="brand">
+          <span className="brand-mark">
+            <Icon name="logo" size={18} />
+          </span>
+          <span className="brand-text">
+            <span className="brand-name">DoctorCare</span>
+            <small>{t("brandTagline")}</small>
+          </span>
         </Link>
 
-        {/* NAVIGATION */}
-        <div className="nav-links">
-          <Link to="/">{t("home")}</Link>
-
-          <Link to="/doctors">{t("doctors")}</Link>
-
-          <Link to="/appointments">
-            {t("appointments")}
-          </Link>
-
-          <Link to="/about">
-            {t("about")}
-          </Link>
-
-          <Link to="/emergency" className="emergency-link">
+        <nav
+          id="primary-nav"
+          className={`nav-links ${menuOpen ? "open" : ""}`}
+          aria-label="Primary"
+        >
+          {links.map((link) => (
+            <NavLink key={link.to} to={link.to} end={link.end}>
+              {link.label}
+            </NavLink>
+          ))}
+          <NavLink to="/emergency" className="nav-emergency">
+            <Icon name="siren" size={16} />
             {t("emergency")}
-          </Link>
-        </div>
+          </NavLink>
 
-        {/* ACTIONS */}
-        <div className="nav-actions">
-
-          {/* LANGUAGE */}
-          <div className="language-wrapper">
-
-            <button
-              className="language-btn"
-              onClick={() =>
-                setShowLanguages(!showLanguages)
-              }
-            >
-              🌐 {currentLanguage} ▾
-            </button>
-
-            {showLanguages && (
-              <div className="language-menu">
-
-                {languages.map((item) => (
-                  <button
-                    key={item.code}
-                    className={
-                      language === item.code
-                        ? "language-option active"
-                        : "language-option"
-                    }
-                    onClick={() =>
-                      handleLanguageChange(item.code)
-                    }
-                  >
-                    <span>{item.name}</span>
-
-                    {language === item.code && (
-                      <span>✓</span>
-                    )}
-                  </button>
-                ))}
-
-              </div>
-            )}
-
+          <div className="nav-account nav-account-mobile">
+            <AccountActions />
           </div>
+        </nav>
 
-          {/* LOGIN */}
-          <Link
-            to="/login"
-            className="login-btn"
+        <div className="nav-actions">
+          <LanguageMenu />
+          <div className="nav-account-desktop">
+            <AccountActions />
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon nav-toggle"
+            aria-label={t("menu")}
+            aria-expanded={menuOpen}
+            aria-controls="primary-nav"
+            onClick={() => setOpenAt(menuOpen ? null : pathname)}
           >
-            {t("login")}
-          </Link>
-
-          {/* GET STARTED */}
-          <Link
-            to="/register"
-            className="register-btn"
-          >
-            {t("getStarted")}
-          </Link>
-
+            <Icon name={menuOpen ? "close" : "menu"} />
+          </button>
         </div>
-
       </div>
-    </nav>
+    </header>
   );
 }
 

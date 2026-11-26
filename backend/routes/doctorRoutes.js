@@ -1,20 +1,16 @@
 const express = require("express");
-
 const {
   getDoctors,
   getDoctorById,
   createDoctor,
 } = require("../controllers/doctorController");
+const protect = require("../middleware/authMiddleware");
+const adminOnly = require("../middleware/adminMiddleware");
 
 const router = express.Router();
 
-// Get all doctors
 router.get("/", getDoctors);
-
-// Get single doctor
 router.get("/:id", getDoctorById);
-
-// Add doctor
-router.post("/", createDoctor);
+router.post("/", protect, adminOnly, createDoctor);
 
 module.exports = router;

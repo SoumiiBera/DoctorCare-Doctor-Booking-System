@@ -1,208 +1,146 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import Navbar from "../components/Navbar";
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import DoctorCard from "../components/DoctorCard";
+import Icon from "../components/Icons";
+import StateMessage, { DoctorGridSkeleton } from "../components/StateMessage";
+import { useDoctors } from "../hooks/useDoctors";
+import { useLanguage } from "../hooks/useLanguage";
 
 function Doctors() {
-  const [doctors, setDoctors] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { t } = useLanguage();
+  const { doctors, loading, error, retry } = useDoctors();
+  const [params, setParams] = useSearchParams();
 
-  useEffect(() => {
-    const fetchDoctors = async () => {
-      try {
-        const response = await fetch("http://localhost:5000/api/doctors");
+  const search = params.get("search") || "";
+  const specialty = params.get("specialty") || "";
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch doctors");
-        }
+  const updateParam = (key, value) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
 
-        const data = await response.json();
+  const specialties = useMemo(
+    () => [...new Set(doctors.map((doctor) => doctor.specialization))].sort(),
+    [doctors]
+  );
 
-        setDoctors(data);
-      } catch (err) {
-        console.error(err);
-        setError("Unable to load doctors. Please try again.");
-      } finally {
-        setLoading(false);
-      }
-    };
+  const visibleDoctors = useMemo(() => {
+    const term = search.trim().toLowerCase();
 
-    fetchDoctors();
-  }, []);
+    return doctors.filter((doctor) => {
+      const matchesSpecialty = !specialty || doctor.specialization === specialty;
+      const matchesSearch =
+        !term ||
+        doctor.name.toLowerCase().includes(term) ||
+        doctor.specialization.toLowerCase().includes(term);
+      return matchesSpecialty && matchesSearch;
+    });
+  }, [doctors, search, specialty]);
+
+  const hasFilters = Boolean(search || specialty);
 
   return (
     <>
-      <Navbar />
+      <section className="page-hero">
+        <div className="container">
+          <h1>{t("findDoctor")}</h1>
+          <p className="lead">{t("findTrusted")}</p>
 
-      <main className="doctors-page">
-
-        {/* ================= HEADER ================= */}
-        <section className="doctors-hero">
-          <div>
-            <span className="hero-badge">
-              🩺 Trusted Healthcare
-            </span>
-
-            <h1>
-              Find the Right
-              <span> Doctor for You</span>
-            </h1>
-
-            <p>
-              Connect with verified doctors, explore their expertise,
-              and book your appointment easily.
-            </p>
+          <div className="search-bar" role="search">
+            <Icon name="search" size={20} />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => updateParam("search", event.target.value)}
+              placeholder={t("searchDoctor")}
+              aria-label={t("searchDoctor")}
+            />
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* ================= CONTENT ================= */}
-        <section className="doctors-section">
-
-          <div className="section-heading">
-            <div>
-              <h2>Our Doctors</h2>
-              <p>
-                Experienced healthcare professionals ready to help you.
-              </p>
-            </div>
-
-            <div className="doctor-count">
-              👨‍⚕️ {doctors.length} Doctors
-            </div>
-          </div>
-
-          {/* LOADING */}
-          {loading && (
-            <div className="doctor-status">
-              <div className="loader"></div>
-              <h3>Finding doctors...</h3>
-              <p>Please wait a moment.</p>
-            </div>
-          )}
-
-          {/* ERROR */}
-          {!loading && error && (
-            <div className="doctor-status error-box">
-              <div className="status-icon">⚠️</div>
-              <h3>Something went wrong</h3>
-              <p>{error}</p>
-            </div>
-          )}
-
-          {/* NO DOCTORS */}
-          {!loading && !error && doctors.length === 0 && (
-            <div className="doctor-status">
-              <div className="status-icon">🩺</div>
-              <h3>No doctors available</h3>
-              <p>Please check again later.</p>
-            </div>
-          )}
-
-          {/* DOCTOR CARDS */}
-          {!loading && !error && doctors.length > 0 && (
-            <div className="doctor-grid">
-
-              {doctors.map((doctor) => (
-                <article
-                  className="doctor-card"
-                  key={doctor._id}
+      <section className="section">
+        <div className="container">
+          {!loading && !error && specialties.length > 0 && (
+            <div className="chip-row" role="group" aria-label={t("browseBySpecialty")}>
+              <button
+                type="button"
+                className={`chip ${!specialty ? "active" : ""}`}
+                aria-pressed={!specialty}
+                onClick={() => updateParam("specialty", "")}
+              >
+                {t("allSpecialties")}
+              </button>
+              {specialties.map((item) => (
+                <button
+                  type="button"
+                  key={item}
+                  className={`chip ${specialty === item ? "active" : ""}`}
+                  aria-pressed={specialty === item}
+                  onClick={() => updateParam("specialty", item)}
                 >
-
-                  {/* CARD TOP */}
-                  <div className="doctor-card-top">
-
-                    <div className="doctor-avatar">
-                      {doctor.image ? (
-                        <img
-                          src={doctor.image}
-                          alt={doctor.name}
-                        />
-                      ) : (
-                        <span>👨‍⚕️</span>
-                      )}
-                    </div>
-
-                    <div className="verified">
-                      ✓ Verified
-                    </div>
-
-                  </div>
-
-                  {/* DOCTOR INFO */}
-                  <div className="doctor-card-body">
-
-                    <h3>{doctor.name}</h3>
-
-                    <p className="specialization">
-                      {doctor.specialization}
-                    </p>
-
-                    <div className="doctor-details">
-
-                      <div>
-                        <span>🎓</span>
-                        <p>{doctor.qualification}</p>
-                      </div>
-
-                      <div>
-                        <span>🏥</span>
-                        <p>{doctor.hospital}</p>
-                      </div>
-
-                      <div>
-                        <span>📍</span>
-                        <p>{doctor.location}</p>
-                      </div>
-
-                    </div>
-
-                    {/* STATS */}
-                    <div className="doctor-stats">
-
-                      <div>
-                        <strong>
-                          ⭐ {doctor.rating}
-                        </strong>
-                        <small>Rating</small>
-                      </div>
-
-                      <div>
-                        <strong>
-                          {doctor.experience}+
-                        </strong>
-                        <small>Years Exp.</small>
-                      </div>
-
-                      <div>
-                        <strong>
-                          ₹{doctor.consultationFee}
-                        </strong>
-                        <small>Consultation</small>
-                      </div>
-
-                    </div>
-
-                    {/* BUTTON */}
-                    <Link
-                      to={`/doctor/${doctor._id}`}
-                      state={{ doctor }}
-                      className="profile-button"
-                    >
-                      View Profile
-                      <span>→</span>
-                    </Link>
-
-                  </div>
-
-                </article>
+                  {item}
+                </button>
               ))}
-
             </div>
           )}
 
-        </section>
+          {!loading && !error && doctors.length > 0 && (
+            <p className="result-count" aria-live="polite">
+              {visibleDoctors.length} {t("doctorsCount")}
+            </p>
+          )}
 
-      </main>
+          {loading && <DoctorGridSkeleton />}
+
+          {error && (
+            <StateMessage
+              icon="alert"
+              tone="error"
+              title={t("errorTitle")}
+              text={t("loadDoctorsError")}
+              action={
+                <button type="button" className="btn btn-primary" onClick={retry}>
+                  {t("tryAgain")}
+                </button>
+              }
+            />
+          )}
+
+          {!loading && !error && doctors.length === 0 && (
+            <StateMessage title={t("noDoctorFound")} text={t("noDoctorsYet")} />
+          )}
+
+          {!loading && !error && doctors.length > 0 && visibleDoctors.length === 0 && (
+            <StateMessage
+              icon="search"
+              title={t("noDoctorFound")}
+              text={t("tryAnotherDoctor")}
+              action={
+                hasFilters && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setParams({}, { replace: true })}
+                  >
+                    {t("clearFilters")}
+                  </button>
+                )
+              }
+            />
+          )}
+
+          {visibleDoctors.length > 0 && (
+            <div className="doctor-grid">
+              {visibleDoctors.map((doctor) => (
+                <DoctorCard key={doctor._id} doctor={doctor} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     </>
   );
 }

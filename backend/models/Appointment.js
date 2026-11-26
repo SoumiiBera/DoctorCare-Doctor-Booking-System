@@ -40,4 +40,10 @@ const appointmentSchema = new mongoose.Schema(
   }
 );
 
+// One upcoming booking per doctor, date and time slot
+appointmentSchema.index(
+  { doctor: 1, date: 1, time: 1 },
+  { unique: true, partialFilterExpression: { status: "Upcoming" } }
+);
+
 module.exports = mongoose.model("Appointment", appointmentSchema);

@@ -1,67 +1,77 @@
-import Navbar from "../components/Navbar";
+import Icon from "../components/Icons";
+import { useLanguage } from "../hooks/useLanguage";
+
+const HELPLINES = [
+  { number: "112", label: "helpline112" },
+  { number: "108", label: "helpline108" },
+  { number: "102", label: "helpline102" },
+  { number: "1098", label: "helpline1098" },
+  { number: "14416", label: "helpline14416" },
+];
+
+const CHECKLIST = [
+  { icon: "hospital", text: "check1" },
+  { icon: "phone", text: "check2" },
+  { icon: "stethoscope", text: "check3" },
+  { icon: "shield", text: "check4" },
+];
 
 function Emergency() {
+  const { t } = useLanguage();
+
   return (
     <>
-      <Navbar />
+      <section className="page-hero page-hero-danger">
+        <div className="container">
+          <span className="hero-icon">
+            <Icon name="siren" size={30} />
+          </span>
+          <h1>{t("emergencyHelp")}</h1>
+          <p className="lead">{t("emergencyBody")}</p>
+          <a href="tel:112" className="btn btn-danger btn-lg">
+            <Icon name="phone" size={20} /> {t("call")} 112
+          </a>
+        </div>
+      </section>
 
-      <div className="page-container">
-        <div
-          style={{
-            background: "#fff1f2",
-            padding: "40px",
-            borderRadius: "20px",
-            textAlign: "center",
-            maxWidth: "900px",
-            margin: "40px auto",
-          }}
-        >
-          <div style={{ fontSize: "60px" }}>
-            🚨
+      <section className="section">
+        <div className="container">
+          <div className="section-head">
+            <h2>{t("helplines")}</h2>
+            <p className="muted">{t("emergencyIntro")}</p>
           </div>
 
-          <h1>Emergency Help</h1>
-
-          <p>
-            If you are experiencing a serious or
-            life-threatening emergency, contact your
-            local emergency services or go to the nearest
-            emergency department immediately.
-          </p>
-
-          <br />
-
-          <a
-            href="tel:112"
-            style={{
-              display: "inline-block",
-              background: "#dc2626",
-              color: "white",
-              padding: "15px 30px",
-              borderRadius: "10px",
-              textDecoration: "none",
-              fontWeight: "700",
-            }}
-          >
-            📞 Call 112
-          </a>
-
-          <br />
-          <br />
-
-          <h2>Quick Emergency Checklist</h2>
-
-          <p>
-            🏥 Find nearest emergency facility
-            <br />
-            📞 Contact emergency services
-            <br />
-            👨‍⚕️ Seek immediate professional care
-            <br />
-            🪪 Keep important medical information ready
-          </p>
+          <ul className="helpline-grid">
+            {HELPLINES.map((line) => (
+              <li key={line.number}>
+                <a className="card helpline" href={`tel:${line.number}`}>
+                  <strong>{line.number}</strong>
+                  <span>{t(line.label)}</span>
+                  <Icon name="phone" size={20} />
+                </a>
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
+      </section>
+
+      <section className="section section-tight">
+        <div className="container">
+          <div className="section-head">
+            <h2>{t("emergencyChecklist")}</h2>
+          </div>
+          <ul className="steps">
+            {CHECKLIST.map((item) => (
+              <li className="card step" key={item.text}>
+                <span className="step-icon">
+                  <Icon name={item.icon} size={24} />
+                </span>
+                <p className="step-text-strong">{t(item.text)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
     </>
   );
 }

@@ -1,171 +1,162 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-
-import Navbar from "../components/Navbar";
-import { useLanguage } from "../context/LanguageContext";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import AuthShell from "../components/AuthShell";
+import FormField from "../components/FormField";
+import Icon from "../components/Icons";
+import PasswordField from "../components/PasswordField";
+import { useAuth } from "../hooks/useAuth";
+import { useLanguage } from "../hooks/useLanguage";
 import { registerUser } from "../services/authService";
+import { getErrorMessage } from "../utils/format";
+import { isValidEmail, isValidPhone } from "../utils/validation";
+
+// Values must match the backend User.language enum.
+const LANGUAGE_OPTIONS = [
+  { value: "English", label: "English" },
+  { value: "Bengali", label: "বাংলা" },
+  { value: "Hindi", label: "हिन्दी" },
+  { value: "Marathi", label: "मराठी" },
+  { value: "Tamil", label: "தமிழ்" },
+  { value: "Telugu", label: "తెలుగు" },
+  { value: "Kannada", label: "ಕನ್ನಡ" },
+];
+
+const UI_TO_PROFILE_LANGUAGE = { en: "English", bn: "Bengali", hi: "Hindi", mr: "Marathi" };
 
 function Register() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { isLoggedIn } = useAuth();
 
   const [form, setForm] = useState({
     name: "",
     email: "",
-    password: "",
     phone: "",
-    language: "English",
+    password: "",
+    language: UI_TO_PROFILE_LANGUAGE[language] || "English",
   });
-
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+  if (isLoggedIn) return <Navigate to="/" replace />;
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: "" }));
   };
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
+  const validate = () => {
+    const next = {};
+    if (!form.name.trim()) next.name = t("fieldRequired");
+    if (!isValidEmail(form.email)) next.email = t("invalidEmail");
+    if (!isValidPhone(form.phone)) next.phone = t("invalidPhone");
+    if (form.password.length < 6) next.password = t("passwordTooShort");
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
 
-    setError("");
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setServerError("");
+
+    if (!validate()) return;
+
     setLoading(true);
 
     try {
       await registerUser({
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        password: form.password,
+        ...form,
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
       });
-
-      alert("Registration successful!");
-
-      navigate("/login");
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Registration failed. Please try again."
-      );
+      navigate("/login", { replace: true, state: { registered: true } });
+    } catch (err) {
+      setServerError(getErrorMessage(err, t("errorTitle")));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <>
-      <Navbar />
+    <AuthShell title={t("createAccount")} subtitle={t("createAccountSubtitle")}>
+      {serverError && (
+        <div className="alert alert-error" role="alert">
+          <Icon name="alert" size={18} /> {serverError}
+        </div>
+      )}
 
-      <div className="page-container">
-        <form
-          onSubmit={handleRegister}
-          style={{
-            maxWidth: "500px",
-            margin: "50px auto",
-            background: "white",
-            padding: "35px",
-            borderRadius: "20px",
-            boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
-          }}
+      <form onSubmit={handleSubmit} noValidate className="form-stack">
+        <FormField
+          id="name"
+          name="name"
+          autoComplete="name"
+          label={t("fullName")}
+          placeholder={t("enterFullName")}
+          value={form.name}
+          onChange={handleChange}
+          error={errors.name}
+        />
+        <FormField
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          label={t("emailAddress")}
+          placeholder={t("enterEmail")}
+          value={form.email}
+          onChange={handleChange}
+          error={errors.email}
+        />
+        <FormField
+          id="phone"
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          label={t("phoneNumber")}
+          placeholder={t("enterPhone")}
+          value={form.phone}
+          onChange={handleChange}
+          error={errors.phone}
+        />
+        <PasswordField
+          id="password"
+          name="password"
+          autoComplete="new-password"
+          label={t("password")}
+          placeholder={t("enterPassword")}
+          hint={t("passwordHint")}
+          value={form.password}
+          onChange={handleChange}
+          error={errors.password}
+        />
+        <FormField
+          id="language"
+          name="language"
+          as="select"
+          label={t("preferredLanguage")}
+          value={form.language}
+          onChange={handleChange}
         >
-          <h1>
-            {t("createAccount") || "Create Account"}
-          </h1>
+          {LANGUAGE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </FormField>
 
-          <p>
-            {t("createAccountSubtitle") ||
-              "Create your DoctorCare account."}
-          </p>
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>
+          {loading ? t("creatingAccount") : t("createAccount")}
+        </button>
+      </form>
 
-          {error && (
-            <div
-              style={{
-                background: "#ffe5e5",
-                color: "#d00000",
-                padding: "10px",
-                borderRadius: "8px",
-                marginBottom: "15px",
-                fontSize: "14px",
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          <input
-            name="name"
-            placeholder={t("fullName") || "Full Name"}
-            value={form.name}
-            onChange={handleChange}
-            required
-          />
-
-          <input
-            name="email"
-            type="email"
-            placeholder={t("emailAddress") || "Email"}
-            value={form.email}
-            onChange={handleChange}
-            required
-          />
-
-          <input
-            name="phone"
-            type="tel"
-            placeholder={t("phoneNumber") || "Phone"}
-            value={form.phone}
-            onChange={handleChange}
-            required
-          />
-
-          <input
-            name="password"
-            type="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={handleChange}
-            minLength={6}
-            required
-          />
-
-          <select
-            name="language"
-            value={form.language}
-            onChange={handleChange}
-          >
-            <option value="English">English</option>
-            <option value="Bengali">বাংলা</option>
-            <option value="Hindi">Hindi</option>
-            <option value="Marathi">Marathi</option>
-            <option value="Tamil">Tamil</option>
-            <option value="Telugu">Telugu</option>
-            <option value="Kannada">Kannada</option>
-          </select>
-
-          <button
-            type="submit"
-            className="register-btn"
-            disabled={loading}
-            style={{
-              border: "none",
-              cursor: loading ? "not-allowed" : "pointer",
-              opacity: loading ? 0.7 : 1,
-            }}
-          >
-            {loading ? "Creating Account..." : "Create Account"}
-          </button>
-
-          <p>
-            Already have an account?{" "}
-            <Link to="/login">
-              Login
-            </Link>
-          </p>
-        </form>
-      </div>
-    </>
+      <p className="auth-switch">
+        {t("haveAccount")} <Link to="/login">{t("login")}</Link>
+      </p>
+    </AuthShell>
   );
 }
 

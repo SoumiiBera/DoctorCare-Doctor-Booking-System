@@ -1,126 +1,113 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-
-import Navbar from "../components/Navbar";
-import { useLanguage } from "../context/LanguageContext";
-import { useAuth } from "../context/AuthContext";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import AuthShell from "../components/AuthShell";
+import FormField from "../components/FormField";
+import Icon from "../components/Icons";
+import PasswordField from "../components/PasswordField";
+import { useAuth } from "../hooks/useAuth";
+import { useLanguage } from "../hooks/useLanguage";
 import { loginUser } from "../services/authService";
+import { getErrorMessage } from "../utils/format";
+import { isValidEmail } from "../utils/validation";
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useLanguage();
-  const { login } = useAuth();
+  const { login, isLoggedIn } = useAuth();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  const redirectTo = location.state?.from || "/";
 
-    setError("");
+  if (isLoggedIn) return <Navigate to={redirectTo} replace />;
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: "" }));
+  };
+
+  const validate = () => {
+    const next = {};
+    if (!isValidEmail(form.email)) next.email = t("invalidEmail");
+    if (!form.password) next.password = t("fieldRequired");
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setServerError("");
+
+    if (!validate()) return;
+
     setLoading(true);
 
     try {
-      const data = await loginUser({
-        email,
-        password,
-      });
-
-      // Save user and token through AuthContext
+      const data = await loginUser({ email: form.email.trim(), password: form.password });
       login(data.user, data.token);
-
-      alert("Login successful!");
-
-      navigate("/");
-    } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Login failed. Please check your email and password."
-      );
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setServerError(getErrorMessage(err, t("errorTitle")));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <>
-      <Navbar />
+    <AuthShell title={t("welcomeBack")} subtitle={t("loginHealthcare")}>
+      {location.state?.registered && (
+        <div className="alert alert-success" role="status">
+          <Icon name="check" size={18} /> {t("accountCreated")}
+        </div>
+      )}
+      {location.state?.from && !location.state?.registered && (
+        <div className="alert alert-info" role="status">
+          <Icon name="user" size={18} /> {t("loginRequired")}
+        </div>
+      )}
+      {serverError && (
+        <div className="alert alert-error" role="alert">
+          <Icon name="alert" size={18} /> {serverError}
+        </div>
+      )}
 
-      <div className="page-container">
-        <form
-          onSubmit={handleLogin}
-          style={{
-            maxWidth: "450px",
-            margin: "50px auto",
-            background: "white",
-            padding: "35px",
-            borderRadius: "20px",
-            boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
-          }}
-        >
-          <h1>{t("welcomeBack") || "Welcome Back"}</h1>
+      <form onSubmit={handleSubmit} noValidate className="form-stack">
+        <FormField
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          label={t("emailAddress")}
+          placeholder={t("enterEmail")}
+          value={form.email}
+          onChange={handleChange}
+          error={errors.email}
+        />
+        <PasswordField
+          id="password"
+          name="password"
+          autoComplete="current-password"
+          label={t("password")}
+          placeholder={t("enterPassword")}
+          value={form.password}
+          onChange={handleChange}
+          error={errors.password}
+        />
 
-          <p>
-            {t("loginHealthcare") ||
-              "Login to manage your healthcare."}
-          </p>
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={loading}>
+          {loading ? t("loggingIn") : t("login")}
+        </button>
+      </form>
 
-          {error && (
-            <div
-              style={{
-                background: "#ffe5e5",
-                color: "#d00000",
-                padding: "10px",
-                borderRadius: "8px",
-                marginBottom: "15px",
-                fontSize: "14px",
-              }}
-            >
-              {error}
-            </div>
-          )}
-
-          <input
-            type="email"
-            placeholder={t("emailAddress") || "Email"}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-
-          <button
-            type="submit"
-            className="register-btn"
-            disabled={loading}
-            style={{
-              border: "none",
-              cursor: loading ? "not-allowed" : "pointer",
-              opacity: loading ? 0.7 : 1,
-            }}
-          >
-            {loading ? "Logging in..." : "Login"}
-          </button>
-
-          <p>
-            Don't have an account?{" "}
-            <Link to="/register">
-              {t("getStarted") || "Register"}
-            </Link>
-          </p>
-        </form>
-      </div>
-    </>
+      <p className="auth-switch">
+        {t("noAccount")} <Link to="/register">{t("createAccount")}</Link>
+      </p>
+    </AuthShell>
   );
 }
 

@@ -1,64 +1,69 @@
-import Navbar from "../components/Navbar";
+import { Link } from "react-router-dom";
+import Icon from "../components/Icons";
+import { STEPS } from "../constants/steps";
+import { useLanguage } from "../hooks/useLanguage";
+
+const BENEFITS = ["why1", "why2", "why3", "why4", "why5"];
 
 function About() {
+  const { t } = useLanguage();
+
   return (
     <>
-      <Navbar />
-
-      <div className="page-container">
-
-        <h1 className="page-title">
-          About DoctorCare
-        </h1>
-
-        <p className="page-subtitle">
-          Healthcare made simple, accessible and connected.
-        </p>
-
-        <div
-          style={{
-            background: "white",
-            padding: "35px",
-            borderRadius: "20px",
-            lineHeight: "1.8",
-          }}
-        >
-          <h2>Our Mission</h2>
-
-          <p>
-            DoctorCare aims to make healthcare easier by
-            connecting patients with trusted healthcare
-            professionals through a simple digital platform.
-          </p>
-
-          <br />
-
-          <h2>How It Works</h2>
-
-          <p>
-            Search for a doctor → View profile → Select
-            appointment → Confirm booking → Manage your
-            healthcare.
-          </p>
-
-          <br />
-
-          <h2>Why DoctorCare?</h2>
-
-          <p>
-            ✓ Verified professionals
-            <br />
-            ✓ Easy appointment booking
-            <br />
-            ✓ Secure patient experience
-            <br />
-            ✓ Multi-language support
-            <br />
-            ✓ Emergency healthcare information
-          </p>
+      <section className="page-hero">
+        <div className="container">
+          <h1>{t("about")} DoctorCare</h1>
+          <p className="lead">{t("aboutSubtitle")}</p>
         </div>
+      </section>
 
-      </div>
+      <section className="section">
+        <div className="container about-grid">
+          <article className="card prose-card">
+            <h2>{t("missionTitle")}</h2>
+            <p>{t("missionText")}</p>
+          </article>
+
+          <article className="card prose-card">
+            <h2>{t("whyTitle")}</h2>
+            <ul className="check-list">
+              {BENEFITS.map((key) => (
+                <li key={key}>
+                  <span className="check-dot">
+                    <Icon name="check" size={14} />
+                  </span>
+                  {t(key)}
+                </li>
+              ))}
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section className="section section-tight">
+        <div className="container">
+          <div className="section-head">
+            <h2>{t("howItWorks")}</h2>
+          </div>
+          <ol className="steps">
+            {STEPS.map((step, index) => (
+              <li className="card step" key={step.title}>
+                <span className="step-number">{index + 1}</span>
+                <span className="step-icon">
+                  <Icon name={step.icon} size={24} />
+                </span>
+                <h3>{t(step.title)}</h3>
+                <p>{t(step.text)}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="center-actions">
+            <Link to="/doctors" className="btn btn-primary btn-lg">
+              {t("findDoctors")} <Icon name="arrow" size={18} />
+            </Link>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

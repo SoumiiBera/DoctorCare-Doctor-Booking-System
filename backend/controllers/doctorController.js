@@ -1,103 +1,57 @@
+const mongoose = require("mongoose");
 const Doctor = require("../models/Doctor");
 
-// =========================
-// GET ALL DOCTORS
-// =========================
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const getDoctors = async (req, res) => {
   try {
-    console.log("GET /api/doctors called");
-
-    console.log("Database:", Doctor.db.name);
-
     const { search, specialization } = req.query;
-
-    let filter = {};
+    const filter = {};
 
     if (search) {
-      filter.$or = [
-        {
-          name: {
-            $regex: search,
-            $options: "i",
-          },
-        },
-        {
-          specialization: {
-            $regex: search,
-            $options: "i",
-          },
-        },
-      ];
+      const pattern = new RegExp(escapeRegex(String(search)), "i");
+      filter.$or = [{ name: pattern }, { specialization: pattern }];
     }
 
     if (specialization) {
-      filter.specialization = {
-        $regex: specialization,
-        $options: "i",
-      };
+      filter.specialization = new RegExp(escapeRegex(String(specialization)), "i");
     }
 
-    const doctors = await Doctor.find(filter).sort({
-      createdAt: -1,
-    });
-
-    console.log("Doctors found:", doctors.length);
-
-    res.status(200).json(doctors);
+    const doctors = await Doctor.find(filter).sort({ createdAt: -1 });
+    res.json(doctors);
   } catch (error) {
-    console.error("Get doctors error:", error);
-
-    res.status(500).json({
-      message: "Failed to fetch doctors",
-      error: error.message,
-    });
+    console.error("Get doctors error:", error.message);
+    res.status(500).json({ message: "Failed to fetch doctors" });
   }
 };
 
-// =========================
-// GET SINGLE DOCTOR
-// =========================
 const getDoctorById = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Doctor not found" });
+    }
+
     const doctor = await Doctor.findById(req.params.id);
 
     if (!doctor) {
-      return res.status(404).json({
-        message: "Doctor not found",
-      });
+      return res.status(404).json({ message: "Doctor not found" });
     }
 
-    res.status(200).json(doctor);
+    res.json(doctor);
   } catch (error) {
-    console.error("Get doctor error:", error);
-
-    res.status(500).json({
-      message: "Failed to fetch doctor",
-      error: error.message,
-    });
+    console.error("Get doctor error:", error.message);
+    res.status(500).json({ message: "Failed to fetch doctor" });
   }
 };
 
-// =========================
-// CREATE DOCTOR
-// =========================
 const createDoctor = async (req, res) => {
   try {
     const doctor = await Doctor.create(req.body);
-
     res.status(201).json(doctor);
   } catch (error) {
-    console.error("Create doctor error:", error);
-
-    res.status(500).json({
-      message: "Failed to create doctor",
-      error: error.message,
-    });
+    const status = error.name === "ValidationError" ? 400 : 500;
+    res.status(status).json({ message: error.message });
   }
 };
 
-module.exports = {
-  getDoctors,
-  getDoctorById,
-  createDoctor,
-};
+module.exports = { getDoctors, getDoctorById, createDoctor };
